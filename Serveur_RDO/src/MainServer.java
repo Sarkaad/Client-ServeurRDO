@@ -13,6 +13,9 @@ import java.nio.charset.StandardCharsets;
 //import pour les telechargements de fichier
 import java.nio.file.Files;
 import java.nio.file.Paths;
+//import pour la validation des noms de fichiers
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import javax.swing.JFileChooser;
 import javax.swing.UIManager;
 
@@ -87,8 +90,11 @@ public class MainServer {
                                     if (parts.length >= 3 && parts[1].equals(token) ) {
                                         String fileName = parts[2];
                                         //Pour le bon fonctionnement du read redirect nous allons commencer ici par vérifier si le fichier que nous voulons lire existe localement
-                                        java.nio.file.Path localPath = java.nio.file.Paths.get("config",fileName);
-                                        if (java.nio.file.Files.exists(localPath)) {
+                                        Path localPath = cheminDansConfig(fileName);
+                                        if (localPath == null) {
+                                            out.println("READ|ERROR|Nom de fichier invalide|");
+                                            System.out.println("READ refusé, nom de fichier invalide : " + fileName);
+                                        } else if (Files.exists(localPath)) {
 
                                             try {
                                                 //lecture du fichier en UTF-8
@@ -158,6 +164,13 @@ public class MainServer {
                                     String[] parts = messageClient.split("\\|");
                                     if (parts.length >= 3 && parts[1].equals(token)) {
                                         String fileName = parts[2];
+                                        // Le nom est validé avant d'autoriser le client à envoyer le contenu
+                                        Path cible = cheminDansConfig(fileName);
+                                        if (cible == null) {
+                                            out.println("WRITE|ERROR|Nom de fichier invalide");
+                                            System.out.println("WRITE refusé, nom de fichier invalide : " + fileName);
+                                            continue;
+                                        }
                                         // Envoi de l'autorisation d'écriture
                                         out.println("WRITE|BEGIN");
                                         System.out.println("WRITE BEGIN pour le fichier : " + fileName);
@@ -196,7 +209,7 @@ public class MainServer {
                                         // Enregistrement du fichier dans le dossier "uploads"
                                         try {
                                             Files.createDirectories(Paths.get("config")); // Crée le dossier s'il n'existe pas
-                                            Files.write(Paths.get("config", fileName), fileContent.toString().getBytes(StandardCharsets.UTF_8));
+                                            Files.write(cible, fileContent.toString().getBytes(StandardCharsets.UTF_8));
                                             // Mise à jour de la liste des fichiers disponibles
                                             if (!filesList.contains(fileName)) {
                                                 filesList.add(fileName);
@@ -239,6 +252,20 @@ public class MainServer {
     //Listes pour stocker les configurations
     static ArrayList<String> peersList = new ArrayList<>();
     //static ArrayList<String> filesList = new ArrayList<>();
+
+    //Retourne le chemin du fichier dans le dossier config, ou null si le nom n'est pas un simple nom de fichier.
+    //Cela empêche un client de lire ou d'écrire ailleurs avec un nom comme "../secret.txt"
+    static Path cheminDansConfig(String fileName) {
+        try {
+            Path dossier = Paths.get("config").toAbsolutePath().normalize();
+            Path cible = dossier.resolve(fileName).normalize();
+            boolean autorise = dossier.equals(cible.getParent())
+                    && cible.getFileName().toString().equals(fileName);
+            return autorise ? cible : null;
+        } catch (InvalidPathException e) {
+            return null;
+        }
+    }
 
     //Méthode pour charger les configurations au démarrage
     public static void chargerConfig(){
