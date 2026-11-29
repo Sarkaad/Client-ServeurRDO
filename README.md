@@ -10,6 +10,7 @@ Client-serveur de transfert de fichiers en Java, basé sur des sockets TCP et un
 - Liste des fichiers connus du serveur (`LS`)
 - Lecture (`READ`) et écriture (`WRITE`) de fichiers texte, envoyés par fragments de 500 caractères encodés en Base64
 - Validation des noms de fichiers : un nom contenant un chemin (par exemple `../`) est refusé, en lecture comme en écriture
+- Protection des listes de configuration (`Files_list.txt`, `Peers_list.txt`) : `WRITE` ne peut pas les remplacer
 - Redirection (`READ-REDIRECT`) : si le fichier n'est pas sur le serveur mais figure dans sa liste avec une adresse, le serveur indique l'adresse où le trouver
 
 ## Structure
@@ -57,8 +58,15 @@ Dans le client, taper `E`, puis l'adresse du serveur (`127.0.0.1` en local) et l
 | `E` | Changer de serveur (le client redemande `E`, l'adresse et le port) |
 | `exit` | Quitter |
 
+## Sécurité
+
+Les deux failles suivantes ont été trouvées et réglées par IA (Claude) :
+
+- `READ` et `WRITE` permettaient d'accéder à des fichiers hors du dossier `config` (traversée de répertoires)
+- `WRITE` permettait de remplacer les listes de configuration du serveur
+
 ## Limites connues
 
 - Le client ne suit pas encore la redirection : la réponse `READ-REDIRECT` est signalée comme inattendue.
 - Après une reconnexion avec `E`, il faut retaper `REGISTER` pour obtenir un nouveau jeton.
-- Les échanges ne sont pas chiffrés et n'importe quel client peut obtenir un jeton et remplacer des fichiers de `config`. Le serveur est à utiliser uniquement sur une machine ou un réseau de confiance.
+- Les échanges ne sont pas chiffrés et n'importe quel client peut obtenir un jeton et remplacer les fichiers partagés de `config`. Le serveur est à utiliser uniquement sur une machine ou un réseau de confiance.

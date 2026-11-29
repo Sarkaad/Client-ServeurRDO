@@ -171,6 +171,11 @@ public class MainServer {
                                             System.out.println("WRITE refusé, nom de fichier invalide : " + fileName);
                                             continue;
                                         }
+                                        if (estListeDeConfig(cible)) {
+                                            out.println("WRITE|ERROR|Fichier protégé");
+                                            System.out.println("WRITE refusé, fichier protégé : " + fileName);
+                                            continue;
+                                        }
                                         // Envoi de l'autorisation d'écriture
                                         out.println("WRITE|BEGIN");
                                         System.out.println("WRITE BEGIN pour le fichier : " + fileName);
@@ -265,6 +270,26 @@ public class MainServer {
         } catch (InvalidPathException e) {
             return null;
         }
+    }
+
+    //Les listes de configuration du serveur ne peuvent pas être modifiées par un client.
+    //La casse est ignorée, car Windows et macOS la confondent habituellement
+    static boolean estListeDeConfig(Path cible) {
+        for (String nom : new String[]{"Files_list.txt", "Peers_list.txt"}) {
+            if (cible.getFileName().toString().equalsIgnoreCase(nom)) {
+                return true;
+            }
+            //Couvre aussi un autre nom qui désignerait le même fichier sur le disque
+            Path liste = cible.resolveSibling(nom);
+            try {
+                if (Files.exists(cible) && Files.exists(liste) && Files.isSameFile(cible, liste)) {
+                    return true;
+                }
+            } catch (IOException e) {
+                return true; //en cas de doute, on refuse
+            }
+        }
+        return false;
     }
 
     //Méthode pour charger les configurations au démarrage
